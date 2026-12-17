@@ -1,0 +1,997 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>html{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Roast my notes</title>
+<meta name="claude:search" content="A playful study tool where you drop in class notes (pasted text, txt, PDFs or photos) and get back a lecture that plays itself: slides that build up point by point, a voice reading it aloud and captions. You pick a tone such as roast, chaotic gen z, gen alpha or calm, a length of 1, 3 or 5 minutes, and English or Hinglish. It has a pink spiral-and-stars hero, a sticker-style upload area and a phone-shaped video player. Also known as a notes to lecture, notes to video or study podcast maker. In preview it runs on a demo script; on Netlify an AI model writes the lecture.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Caveat:wght@600&family=Work+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: full-bleed pink spiral hero with a tilted sticker card, scalloped edges down into grid-paper (upload), then teal stripes (player in a phone frame), then a pink footer band. */
+:root {
+  --bg: #FFF4EC;
+  --paper: #FFF9F4;
+  --card: #FFFFFF;
+  --ink: #2B1840;
+  --ink-soft: #6B5683;
+  --grid: #DCE8F8;
+  --pink: #FF9AD5;
+  --pink-shadow: #C93A8F;
+  --on-bright: #2B1840;
+  --blue: #8FD9F2;
+  --blue-shadow: #4FA9CC;
+  --lav: #BBA6F7;
+  --butter: #FFE680;
+  --swirl-a: #F58DB4;
+  --swirl-b: #D2507F;
+  --stripe-a: #CBF1F0;
+  --stripe-b: #79C4BC;
+  --font-display: 'Bagel Fat One', 'Arial Rounded MT Bold', 'Trebuchet MS', system-ui, sans-serif;
+  --font-body: 'Work Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-hand: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1D0F2E; --paper: #25143A; --card: #33204F; --ink: #FFEFF8; --ink-soft: #CDB7E4;
+    --grid: #36265A; --pink-shadow: #8F2A67; --blue: #6CC3E0; --blue-shadow: #2F7390; --lav: #8D78D6;
+    --butter: #E7C94F; --swirl-a: #7A2556; --swirl-b: #531A3F; --stripe-a: #2A4962; --stripe-b: #1E3550;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1D0F2E; --paper: #25143A; --card: #33204F; --ink: #FFEFF8; --ink-soft: #CDB7E4;
+  --grid: #36265A; --pink-shadow: #8F2A67; --blue: #6CC3E0; --blue-shadow: #2F7390; --lav: #8D78D6;
+  --butter: #E7C94F; --swirl-a: #7A2556; --swirl-b: #531A3F; --stripe-a: #2A4962; --stripe-b: #1E3550;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+}
+.wrap {
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; text-wrap: balance; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* ---------- hero ---------- */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--swirl-a);
+  padding-block: 52px 84px;
+}
+.hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+.swirl-path { fill: none; stroke: var(--swirl-b); stroke-width: 84; stroke-linecap: round; stroke-linejoin: round; }
+.tw { animation: twinkle 3.2s ease-in-out infinite; }
+@keyframes twinkle { 0%, 100% { opacity: .95; } 50% { opacity: .25; } }
+
+.title-card {
+  max-width: 520px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 24px;
+  padding: 26px 28px 24px;
+  transform: rotate(-1.6deg);
+  box-shadow: 9px 9px 0 var(--lav);
+}
+.mode-tag {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: .78rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+  padding: 4px 12px; border: 2px solid var(--ink); border-radius: 999px; background: var(--card);
+}
+.mode-tag i { width: 9px; height: 9px; border-radius: 50%; background: var(--swirl-b); animation: twinkle 1.6s ease-in-out infinite; }
+h1 { font-size: clamp(2.6rem, 9.5vw, 4.5rem); line-height: .96; margin: 16px 0 14px; }
+h1 .hl {
+  display: inline-block; background: var(--pink); color: var(--on-bright);
+  padding: 0 .18em .04em; border-radius: .22em; transform: rotate(-2deg);
+}
+.lead { font-size: 1.08rem; margin: 0 0 16px; max-width: 42ch; }
+.stamp-note {
+  font-family: var(--font-hand); font-size: 1.3rem; line-height: 1.15; color: var(--ink-soft);
+  margin: 0; transform: rotate(-1deg);
+}
+
+/* ---------- sections ---------- */
+.paper-section {
+  position: relative; z-index: 2;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1.5px, transparent 1.5px),
+    linear-gradient(90deg, var(--grid) 1.5px, transparent 1.5px);
+  background-size: 32px 32px;
+  padding-block: 54px 62px;
+}
+.paper-section::before, .paper-section::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 14px; pointer-events: none;
+}
+.paper-section::before { top: -14px; background: radial-gradient(circle at 50% 100%, var(--paper) 13.5px, transparent 14px) 0 0 / 28px 14px repeat-x; }
+.paper-section::after { bottom: -14px; background: radial-gradient(circle at 50% 0, var(--paper) 13.5px, transparent 14px) 0 0 / 28px 14px repeat-x; }
+
+.sec-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 26px; }
+.sec-head h2 { font-size: clamp(1.8rem, 5.5vw, 2.6rem); line-height: 1; }
+.step-note { font-family: var(--font-hand); font-size: 1.6rem; color: var(--swirl-b); transform: rotate(-4deg); }
+.star-row { display: inline-flex; gap: 4px; }
+.star-row svg { width: 26px; height: 26px; }
+
+.input-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.drop {
+  display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center;
+  min-height: 250px; padding: 26px 20px; cursor: pointer;
+  border: 3px dashed var(--ink); border-radius: 24px; background: var(--card);
+  transform: rotate(-.8deg); transition: transform .18s ease, background .18s ease;
+}
+.drop:hover, .drop.over { transform: rotate(0) scale(1.015); background: color-mix(in srgb, var(--butter) 35%, var(--card)); }
+.drop b { font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; line-height: 1.05; }
+.drop span { color: var(--ink-soft); max-width: 34ch; font-size: .95rem; }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.pick-pill { margin-top: 6px; font-weight: 700; font-size: .9rem; padding: 6px 16px; border-radius: 999px; background: var(--blue); color: var(--on-bright); box-shadow: 0 3px 0 var(--blue-shadow); }
+
+.paste { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.paste label, legend, .field-label { font-weight: 700; font-size: .95rem; }
+textarea, input[type="text"] {
+  width: 100%; border: 3px solid var(--ink); border-radius: 18px; background: var(--card); padding: 12px 14px;
+}
+textarea { min-height: 250px; resize: vertical; flex: 1; }
+input[type="text"] { border-radius: 14px; }
+::placeholder { color: var(--ink-soft); opacity: .8; }
+
+.files { list-style: none; padding: 0; margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 12px; }
+.files:empty { display: none; }
+.file {
+  display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%;
+  background: var(--card); border: 3px solid var(--ink); border-radius: 14px; padding: 8px 10px 8px 8px;
+  transform: rotate(var(--r, -1deg));
+}
+.file:nth-child(even) { --r: 1.2deg; }
+.kind { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 8px; color: var(--on-bright); background: var(--blue); }
+.kind[data-k="pdf"] { background: var(--pink); }
+.kind[data-k="img"] { background: var(--lav); }
+.kind[data-k="txt"] { background: var(--butter); }
+.file-name { min-width: 0; overflow-wrap: anywhere; font-weight: 500; font-size: .92rem; }
+.file small { display: block; color: var(--ink-soft); font-size: .76rem; line-height: 1.2; }
+.file button { border: 0; background: transparent; cursor: pointer; font-size: 1.2rem; line-height: 1; padding: 4px 6px; border-radius: 8px; }
+.file button:hover { background: var(--grid); }
+
+.opts {
+  margin-top: 30px; background: var(--card); border: 3px solid var(--ink); border-radius: 24px;
+  padding: 24px; box-shadow: 9px 9px 0 var(--blue);
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 26px;
+}
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.chip span {
+  display: block; padding: 8px 16px; border: 3px solid var(--ink); border-radius: 999px; background: var(--paper);
+  font-weight: 700; font-size: .92rem; transition: transform .12s ease;
+}
+.chip input:hover + span { transform: translateY(-2px); }
+.chip input:checked + span { background: var(--pink); color: var(--on-bright); box-shadow: 0 4px 0 var(--pink-shadow); transform: translateY(-2px); }
+.chip input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
+.level { margin-top: 18px; transition: opacity .15s ease; }
+.level[data-off="true"] { opacity: .45; }
+.level-row { display: flex; align-items: center; gap: 12px; }
+input[type="range"] { flex: 1; min-width: 0; accent-color: var(--pink-shadow); height: 28px; }
+.level-ticks { display: flex; justify-content: space-between; font-size: .78rem; color: var(--ink-soft); padding-right: 2px; }
+#levelNote { font-family: var(--font-hand); font-size: 1.3rem; line-height: 1.1; margin: 4px 0 0; }
+.side-fields { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.helper { margin: 0; font-size: .85rem; color: var(--ink-soft); }
+
+.cta-row { margin-top: 30px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.btn {
+  font-family: var(--font-display); font-size: 1.15rem; line-height: 1;
+  padding: 15px 28px 16px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--pink); color: var(--on-bright); box-shadow: 0 5px 0 var(--pink-shadow);
+  transition: transform .08s ease, box-shadow .08s ease;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 6px 0 var(--pink-shadow); }
+.btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--pink-shadow); }
+.btn.alt { background: var(--blue); box-shadow: 0 5px 0 var(--blue-shadow); }
+.btn.alt:hover { box-shadow: 0 6px 0 var(--blue-shadow); }
+.btn.alt:active { box-shadow: 0 1px 0 var(--blue-shadow); }
+.btn.small { font-size: .98rem; padding: 11px 20px 12px; }
+.btn[aria-pressed="true"] { background: var(--butter); box-shadow: 0 5px 0 #C9A82B; }
+#status { margin: 0; font-weight: 500; min-height: 1.5em; flex: 1; min-width: 200px; }
+
+/* ---------- player ---------- */
+.stripes {
+  position: relative; z-index: 1;
+  background: repeating-linear-gradient(90deg, var(--stripe-a) 0 56px, var(--stripe-b) 56px 112px);
+  padding-block: 78px 84px;
+}
+.sticker-head {
+  display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 30px;
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 18px; padding: 12px 20px;
+  transform: rotate(-1deg); box-shadow: 7px 7px 0 var(--pink);
+}
+.sticker-head h2 { font-size: clamp(1.6rem, 5vw, 2.3rem); line-height: 1; }
+.sticker-head p { margin: 0; font-family: var(--font-hand); font-size: 1.35rem; color: var(--swirl-b); line-height: 1; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 36px; align-items: start; }
+.panel {
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 24px; padding: 24px;
+  box-shadow: 9px 9px 0 var(--lav); min-width: 0;
+}
+.panel h3 { font-size: 1.4rem; margin-bottom: 14px; }
+.scene-list { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 8px; counter-reset: sc; }
+.scene-list li { counter-increment: sc; }
+.scene-list button {
+  width: 100%; text-align: left; display: flex; gap: 12px; align-items: baseline;
+  padding: 10px 14px; border: 2px solid var(--ink); border-radius: 14px; background: var(--card); cursor: pointer;
+  font-size: .94rem; line-height: 1.35;
+}
+.scene-list button::before { content: counter(sc); font-family: var(--font-display); font-size: 1.1rem; color: var(--swirl-b); min-width: 1.2em; }
+.scene-list button:hover { background: var(--grid); }
+.scene-list button[aria-current="true"] { background: var(--butter); color: var(--on-bright); box-shadow: 0 3px 0 var(--ink); }
+.scene-list button[aria-current="true"]::before { color: var(--on-bright); }
+.scene-list span { min-width: 0; overflow-wrap: anywhere; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; }
+.src-note { font-family: var(--font-hand); font-size: 1.35rem; line-height: 1.1; color: var(--ink-soft); margin: 18px 0 0; }
+details { margin-top: 18px; }
+summary { cursor: pointer; font-weight: 700; }
+details textarea { min-height: 200px; margin-top: 10px; font-size: .9rem; }
+
+.phone {
+  width: 100%; max-width: 340px; margin-inline: auto; aspect-ratio: 9 / 16;
+  border: 4px solid var(--ink); border-radius: 38px; padding: 16px 14px 14px;
+  background: linear-gradient(160deg, var(--swirl-a), var(--lav));
+  box-shadow: 10px 10px 0 var(--pink);
+  display: flex; flex-direction: column; gap: 12px; overflow: hidden; position: relative;
+}
+.segs { display: flex; gap: 4px; }
+.segs span { flex: 1; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .45); }
+.segs span.done { background: #fff; }
+.segs span.now { background: var(--butter); }
+.scene-card {
+  flex: 1; min-height: 0; overflow-y: auto; margin: 4px 2px 0;
+  background: var(--card); border: 3px solid var(--ink); border-radius: 20px; padding: 18px 16px;
+  display: flex; flex-direction: column; gap: 12px;
+  transform: rotate(var(--tilt, -.9deg));
+}
+.scene-card.pop { animation: pop .32s ease; }
+@keyframes pop { from { opacity: 0; transform: translateY(14px) rotate(var(--tilt, -.9deg)); } to { opacity: 1; } }
+.tag { align-self: flex-start; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: var(--blue); color: var(--on-bright); border: 2px solid var(--ink); }
+.hook { font-family: var(--font-display); font-size: 1.55rem; line-height: 1.08; margin: 0; text-wrap: balance; }
+.fact { margin: 0; font-size: .96rem; line-height: 1.5; }
+.fact b { display: block; font-size: .7rem; letter-spacing: .09em; text-transform: uppercase; color: var(--swirl-b); margin-bottom: 2px; }
+.fact-text { background: linear-gradient(transparent 52%, var(--butter) 52%); }
+.body-line { margin: 0; font-size: .96rem; }
+.closer { margin: auto 0 0; font-family: var(--font-hand); font-size: 1.45rem; line-height: 1.05; color: var(--swirl-b); }
+.phone-foot { margin: 0; text-align: center; font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+
+.clip { width: 100%; max-height: 220px; border: 3px solid var(--ink); border-radius: 14px; background: #000; flex: none; }
+.vid-hint { font-family: var(--font-hand); font-size: 1.3rem; line-height: 1.1; color: var(--ink-soft); margin: 14px 0 0; }
+
+.emoji { font-size: 2.1rem; line-height: 1; }
+.points { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.points li { display: flex; gap: 10px; align-items: baseline; font-size: .97rem; line-height: 1.45; }
+.points li::before { content: ""; flex: none; width: 11px; height: 11px; margin-top: .38em; border-radius: 50%; background: var(--pink); border: 2px solid var(--ink); }
+.points li, .closer { transition: opacity .4s ease, transform .4s ease; }
+.points li.wait { opacity: 0; transform: translateY(10px); }
+.closer.wait { opacity: 0; }
+.caption { margin: 0; min-height: 3.7em; display: grid; place-items: center; text-align: center; padding: 8px 12px; border-radius: 14px; background: rgba(43, 24, 64, .86); color: #fff; font-size: .88rem; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.caption:empty::before { content: "press play lecture"; font-weight: 500; opacity: .85; }
+.controls .chip span { padding: 9px 16px; font-size: .95rem; }
+@media (prefers-reduced-motion: reduce) { .points li, .closer { transition: none; } }
+
+/* ---------- footer ---------- */
+footer { position: relative; background: var(--pink); color: var(--on-bright); padding-block: 44px 52px; }
+footer::before { content: ""; position: absolute; left: 0; right: 0; top: -14px; height: 14px; background: radial-gradient(circle at 50% 100%, var(--pink) 13.5px, transparent 14px) 0 0 / 28px 14px repeat-x; }
+footer p { margin: 0; max-width: 60ch; }
+footer .big { font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; margin-bottom: 8px; }
+
+@media (max-width: 820px) {
+  .input-grid, .opts, .stage { grid-template-columns: minmax(0, 1fr); }
+  .stage .phone-col { order: -1; }
+  .hero { padding-block: 40px 76px; }
+  .title-card { padding: 22px 20px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tw, .mode-tag i, .scene-card.pop { animation: none; }
+  .drop, .btn, .chip span { transition: none; }
+}
+</style>
+
+
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="star-o" viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.8 3.3 1.3-6.5-4.9-4.6 6.6-.8z" fill="none" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+    <symbol id="star-f" viewBox="0 0 24 24"><path d="M12 2.6l2.8 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.8 3.3 1.3-6.5-4.9-4.6 6.6-.8z" fill="currentColor" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="planet-a" viewBox="0 0 100 100"><circle cx="50" cy="50" r="34" fill="rgba(255,255,255,.14)" stroke="#fff" stroke-width="2"/><path d="M19 40q31-11 62 0M16 52q34-8 68 0M20 64q30-7 60 0" fill="none" stroke="#fff" stroke-width="1.6" opacity=".85"/></symbol>
+    <symbol id="planet-b" viewBox="0 0 100 100"><circle cx="50" cy="50" r="25" fill="rgba(255,255,255,.14)" stroke="#fff" stroke-width="2"/><ellipse cx="50" cy="50" rx="46" ry="11" transform="rotate(-20 50 50)" fill="none" stroke="#fff" stroke-width="2"/></symbol>
+  </defs>
+</svg>
+
+<header class="hero">
+  <svg class="hero-bg" viewBox="0 0 1200 800" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="wobble" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.011" numOctaves="2" seed="4" result="n"/>
+        <feDisplacementMap in="SourceGraphic" in2="n" scale="40" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <filter id="grain" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="9" stitchTiles="stitch"/>
+        <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.7 0 0 0 -0.8"/>
+      </filter>
+    </defs>
+    <g id="swirlg" filter="url(#wobble)"></g>
+    <rect width="1200" height="800" filter="url(#grain)" opacity=".5"/>
+    <g id="stars"></g>
+  </svg>
+
+  <div class="wrap">
+    <div class="title-card">
+      <span class="mode-tag"><i></i><span id="modeText">roast mode: on</span></span>
+      <h1>roast my <span class="hl">notes</span></h1>
+      <p class="lead">drop in your notes. get back a lecture that plays itself, with slides, a voice and captions, in a tone you will actually sit through.</p>
+      <p class="stamp-note">rude to you, never to the facts.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="paper-section" id="upload">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="step-note">step one</span>
+        <h2>feed me your notes</h2>
+        <span class="star-row" aria-hidden="true">
+          <svg style="color:var(--pink)"><use href="#star-f"/></svg>
+          <svg style="color:var(--blue)"><use href="#star-f"/></svg>
+          <svg style="color:var(--butter)"><use href="#star-f"/></svg>
+        </span>
+      </div>
+
+      <div class="input-grid">
+        <label class="drop" id="drop" for="fileIn">
+          <svg viewBox="0 0 120 90" width="120" aria-hidden="true" focusable="false">
+            <rect x="20" y="18" width="62" height="64" rx="6" transform="rotate(-8 51 50)" fill="var(--blue)" stroke="var(--ink)" stroke-width="3"/>
+            <rect x="38" y="12" width="62" height="64" rx="6" transform="rotate(6 69 44)" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/>
+            <path d="M50 32h38M50 44h38M50 56h24" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>
+            <use href="#star-f" x="82" y="52" width="30" height="30" style="color:var(--pink)"/>
+          </svg>
+          <b>drop your notes here</b>
+          <span>pdf, txt, or a blurry phone pic of your handwriting. i have seen worse.</span>
+          <span class="pick-pill">or pick files</span>
+          <input type="file" id="fileIn" multiple accept=".pdf,.doc,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp,image/*">
+        </label>
+
+        <div class="paste">
+          <label for="paste">or paste text (sample notes are in here, swap them for yours)</label>
+          <textarea id="paste">Depreciation is the permanent, continuous fall in the book value of a fixed asset due to wear and tear, passage of time or obsolescence.
+Under the straight line method, annual depreciation equals cost minus scrap value, divided by the estimated useful life.
+Under the written down value method, depreciation is charged at a fixed percentage on the book value at the start of each year, so the charge reduces every year.
+Depreciation is a non-cash expense, so it reduces profit but does not reduce cash.
+Charge depreciation from the date of purchase to the date of sale, and calculate it on a pro rata basis for part of a year.</textarea>
+        </div>
+      </div>
+
+      <ul class="files" id="files" aria-label="uploaded files"></ul>
+
+      <div class="opts">
+        <div>
+          <fieldset>
+            <legend>pick a voice</legend>
+            <div class="chips">
+              <label class="chip"><input type="radio" name="tone" value="roast" checked><span>roast</span></label>
+              <label class="chip"><input type="radio" name="tone" value="chaos"><span>chaotic gen z</span></label>
+              <label class="chip"><input type="radio" name="tone" value="alpha"><span>gen alpha</span></label>
+              <label class="chip"><input type="radio" name="tone" value="calm"><span>calm study-with-me</span></label>
+            </div>
+          </fieldset>
+          <div class="level" id="levelBox" data-off="false">
+            <label class="field-label" for="level">roast level</label>
+            <div class="level-row"><input type="range" id="level" min="0" max="2" step="1" value="1"></div>
+            <div class="level-ticks" aria-hidden="true"><span>mild</span><span>medium</span><span>well done</span></div>
+            <p id="levelNote">medium: honest, not cruel</p>
+          </div>
+        </div>
+        <div class="side-fields">
+          <label class="field-label" for="subject">what is this chapter about? (optional)</label>
+          <input type="text" id="subject" placeholder="e.g. depreciation" value="depreciation" autocomplete="off">
+          <p class="helper">every fact comes from your notes only. just the attitude around them changes.</p>
+          <fieldset style="margin-top:12px">
+            <legend>lecture length</legend>
+            <div class="chips">
+              <label class="chip"><input type="radio" name="mins" value="1"><span>1 min</span></label>
+              <label class="chip"><input type="radio" name="mins" value="3" checked><span>3 min</span></label>
+              <label class="chip"><input type="radio" name="mins" value="5"><span>5 min</span></label>
+            </div>
+          </fieldset>
+          <fieldset style="margin-top:12px">
+            <legend>language</legend>
+            <div class="chips">
+              <label class="chip"><input type="radio" name="lang" value="english" checked><span>english</span></label>
+              <label class="chip"><input type="radio" name="lang" value="hinglish"><span>hinglish</span></label>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button class="btn" id="go" type="button">make my lecture</button>
+        <p id="status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="stripes" id="results" aria-labelledby="resH">
+    <div class="wrap">
+      <div class="sticker-head">
+        <h2 id="resH">your lecture is ready</h2>
+        <p>step two</p>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="panel">
+          <h3>the scenes</h3>
+          <ol class="scene-list" id="sceneList"></ol>
+          <div class="controls">
+            <button class="btn alt small" id="prev" type="button">back</button>
+            <button class="btn alt small" id="next" type="button">next</button>
+            <button class="btn small" id="play" type="button" aria-pressed="false">play lecture</button>
+            <label class="chip"><input type="checkbox" id="voiceOn" checked><span>voice on</span></label>
+            <button class="btn alt small" id="copy" type="button">copy script</button>
+            <button class="btn small" id="addVid" type="button">add video to this scene</button>
+            <button class="btn alt small" id="rmVid" type="button" hidden>remove video</button>
+            <input type="file" id="vidIn" accept="video/*,.mp4,.webm,.mov,.m4v" hidden>
+          </div>
+          <p class="src-note" id="srcNote"></p>
+          <p class="vid-hint">pick a scene on the left, then add a video from your phone or laptop. the clip stays only until you refresh.</p>
+          <details id="scriptBox">
+            <summary>see the full script</summary>
+            <label class="field-label" for="script" style="display:block;margin-top:10px">script text</label>
+            <textarea id="script" readonly></textarea>
+          </details>
+        </div>
+
+        <div class="phone-col">
+          <div class="phone" role="group" aria-label="video preview">
+            <div class="segs" id="segs"></div>
+            <article class="scene-card" id="card" aria-live="polite"></article>
+            <p class="caption" id="caption"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="big">how this works</p>
+    <p>on your own netlify site, a free ai model writes the lecture from your notes and also reads pdfs and photos. in preview mode you get a demo script made from templates.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (s) { return document.querySelector(s); };
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function rng(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  /* ---------- hero sky ---------- */
+  (function sky() {
+    var rand = rng(7);
+    var cx = 900, cy = 400, b = 26, t = 0.6, d = '';
+    while (t < 6.2 * 2 * Math.PI) {
+      var r = b * t;
+      d += (d ? 'L' : 'M') + (cx + r * Math.cos(t)).toFixed(1) + ' ' + (cy + r * Math.sin(t)).toFixed(1) + ' ';
+      t += 8 / Math.max(r, 24);
+    }
+    el('path', { d: d, 'class': 'swirl-path' }, $('#swirlg'));
+
+    var g = $('#stars'), i, x, y, s;
+    for (i = 0; i < 95; i++) {
+      var c = el('circle', { cx: (rand() * 1200).toFixed(1), cy: (rand() * 800).toFixed(1), r: (0.8 + rand() * 1.8).toFixed(1), fill: '#fff', 'class': 'tw' }, g);
+      c.style.animationDelay = (rand() * 3.2).toFixed(2) + 's';
+      c.style.animationDuration = (2.4 + rand() * 2.4).toFixed(2) + 's';
+    }
+    for (i = 0; i < 16; i++) {
+      x = rand() * 1200; y = rand() * 800; s = 6 + rand() * 9;
+      var sp = el('path', {
+        d: 'M' + x + ' ' + (y - s) + 'Q' + x + ' ' + y + ' ' + (x + s) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + s) + 'Q' + x + ' ' + y + ' ' + (x - s) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y - s) + 'Z',
+        fill: '#fff', 'class': 'tw'
+      }, g);
+      sp.style.animationDelay = (rand() * 3).toFixed(2) + 's';
+    }
+    var spots = [[70, 70, 34], [250, 560, 28], [520, 90, 30], [640, 420, 26], [1040, 90, 38], [1120, 560, 34], [760, 730, 28], [180, 330, 24], [980, 690, 26]];
+    spots.forEach(function (p) {
+      var u = el('use', { x: p[0], y: p[1], width: p[2], height: p[2] }, g);
+      u.setAttribute('href', '#star-o');
+    });
+    [[110, 120, 92, 'planet-a'], [1090, 300, 112, 'planet-b'], [560, 640, 64, 'planet-a']].forEach(function (p) {
+      var u = el('use', { x: p[0], y: p[1], width: p[2], height: p[2] }, g);
+      u.setAttribute('href', '#' + p[3]);
+    });
+    var pts = [[300, 150], [356, 188], [418, 160], [470, 222], [540, 196]];
+    el('polyline', { points: pts.map(function (p) { return p.join(','); }).join(' '), fill: 'none', stroke: '#fff', 'stroke-width': 1.3, 'stroke-dasharray': '2 5', opacity: .75 }, g);
+    pts.forEach(function (p) { el('circle', { cx: p[0], cy: p[1], r: 3, fill: '#fff' }, g); });
+  })();
+
+  /* ---------- voices ---------- */
+  var LEVEL_NOTES = ['mild: a light poke', 'medium: honest, not cruel', 'well done: you asked for this'];
+  var VOICE = {
+    roast: {
+      open: [
+        ['okay, gentle reminder.', 'quick one. you can do this.', 'small, but it matters.'],
+        ["you skipped this part, didn't you?", 'pay attention. this one shows up in exams.', 'no, it is not "basically the same thing". it is this.'],
+        ["bestie. you have read this four times and still cannot say it.", 'this is why your notes have a chai stain and no marks.', "i'm not mad, i'm just disappointed. again:"]
+      ],
+      close: ['nice. next.', 'write that in the exam and the examiner smiles.', 'forget this one and that is between you and future you.'],
+      introHook: function (s) { return "today's victim: " + s + '.'; },
+      introBody: function (n) { return n + ' facts. you have avoided them for weeks. we fix that now.'; },
+      outroHook: 'the recap, because you will forget by tonight.',
+      outroBody: function (n) { return n + ' facts down. say them out loud once tonight and thank me later.'; },
+      outroClose: 'class dismissed. go sleep.'
+    },
+    chaos: {
+      open: ["no cap, this one slaps.", 'lowkey the main character of the chapter.', "it's giving exam question."],
+      close: ['ate. moving on.', "that's the tea.", 'slay, next.'],
+      introHook: function (s) { return "okay besties, today we're cooking: " + s + '.'; },
+      introBody: function (n) { return n + ' facts, zero panic. let us get into it.'; },
+      outroHook: "that's the whole chapter, no cap.",
+      outroBody: function (n) { return n + ' facts in your head now. say them out loud once and you are set.'; },
+      outroClose: 'main character energy. bye.'
+    },
+    alpha: {
+      open: ['okay chat, lock in.', 'this is sigma-level exam content.', 'no skibidi, this one is real.'],
+      close: ["that's a W.", 'locked in. next.', 'easy points, chat.'],
+      introHook: function (s) { return "chat, we're locking in on " + s + '.'; },
+      introBody: function (n) { return n + ' facts. short and clean. let us go.'; },
+      outroHook: 'mission complete. big W.',
+      outroBody: function (n) { return n + ' facts cleared. say them out loud once tonight.'; },
+      outroClose: 'gg, go touch grass.'
+    },
+    calm: {
+      open: ['take a breath. here is one idea.', 'here is the next piece, nice and slow.', 'one thing at a time.'],
+      close: ['good. let that settle.', 'you have got this.', 'nice and steady. next.'],
+      introHook: function (s) { return "let's go through " + s + ', slowly.'; },
+      introBody: function (n) { return n + ' ideas, one at a time. no rush.'; },
+      outroHook: 'take a breath. you did well.',
+      outroBody: function (n) { return n + ' ideas covered. say them out loud once before bed.'; },
+      outroClose: 'rest well.'
+    }
+  };
+
+  /* ---------- state ---------- */
+  var files = [], uid = 0, scenes = [], idx = 0, fromSample = true, mode = 'demo';
+  var playing = false, token = 0, finished = false, busy = false, voice = null;
+  var card = $('#card'), segs = $('#segs'), list = $('#sceneList'), cap = $('#caption');
+
+  function say(m) { $('#status').textContent = m; }
+
+  function pickVoice() {
+    try {
+      var vs = speechSynthesis.getVoices() || [];
+      voice = vs.filter(function (v) { return /en[-_]IN/i.test(v.lang); })[0] ||
+              vs.filter(function (v) { return /^en/i.test(v.lang); })[0] || null;
+    } catch (e) { voice = null; }
+  }
+  try {
+    if (window.speechSynthesis) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
+  } catch (e) {}
+
+  /* ---------- files ---------- */
+  function kindOf(f) {
+    var n = f.name.toLowerCase();
+    if (/\.(txt|md|csv)$/.test(n) || f.type === 'text/plain') return 'txt';
+    if (/\.pdf$/.test(n)) return 'pdf';
+    if (/\.(docx?|rtf)$/.test(n)) return 'doc';
+    if ((f.type && f.type.indexOf('image/') === 0) || /\.(png|jpe?g|webp|heic|heif)$/.test(n)) return 'img';
+    return 'other';
+  }
+  function mimeOf(f) {
+    if (f.type) return f.type;
+    var n = f.name.toLowerCase();
+    if (/\.png$/.test(n)) return 'image/png';
+    if (/\.webp$/.test(n)) return 'image/webp';
+    if (/\.hei[cf]$/.test(n)) return 'image/heic';
+    return 'image/jpeg';
+  }
+  function fmtSize(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function fileNote(f) {
+    if (f.kind === 'txt') return f.text ? 'text read' : 'reading...';
+    if (f.kind === 'pdf' || f.kind === 'img') return 'the ai writer reads this';
+    return 'cannot read this yet, save as pdf or paste the text';
+  }
+  function addFiles(fl) {
+    Array.prototype.forEach.call(fl, function (f) {
+      var e = { id: ++uid, name: f.name, size: f.size, kind: kindOf(f), text: '', file: f };
+      files.push(e);
+      if (e.kind === 'txt') {
+        var r = new FileReader();
+        r.onload = function () { e.text = String(r.result).slice(0, 200000); renderFiles(); };
+        r.readAsText(f);
+      }
+    });
+    renderFiles();
+    var bad = files.filter(function (f) { return f.kind === 'doc' || f.kind === 'other'; }).length;
+    if (bad) say('word files cannot be read yet. save the file as a pdf, or paste the text.');
+  }
+  function renderFiles() {
+    var ul = $('#files');
+    ul.replaceChildren();
+    files.forEach(function (f) {
+      var li = h('li', 'file');
+      var k = h('span', 'kind', f.kind === 'other' ? 'file' : f.kind);
+      k.dataset.k = f.kind;
+      var box = h('div');
+      box.append(h('span', 'file-name', f.name));
+      box.append(h('small', null, fmtSize(f.size) + ' , ' + fileNote(f)));
+      var x = h('button', null, '\u00d7');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'remove ' + f.name);
+      x.addEventListener('click', function () { files = files.filter(function (q) { return q.id !== f.id; }); renderFiles(); });
+      li.append(k, box, x);
+      ul.append(li);
+    });
+  }
+  var drop = $('#drop');
+  ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+  $('#fileIn').addEventListener('change', function (e) { addFiles(e.target.files); e.target.value = ''; });
+
+  function toBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result).split(',')[1] || ''); };
+      r.onerror = function () { reject(new Error('could not read ' + file.name)); };
+      r.readAsDataURL(file);
+    });
+  }
+  function shrinkImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var s = Math.min(1, 1600 / Math.max(im.width, im.height));
+        var c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * s));
+        c.height = Math.max(1, Math.round(im.height * s));
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.82).split(',')[1]);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('could not open ' + file.name)); };
+      im.src = url;
+    });
+  }
+  async function collect() {
+    var text = files.map(function (f) { return f.text; }).concat([$('#paste').value]).join('\n').trim();
+    var atts = [], total = 0, i, f, data, mime;
+    for (i = 0; i < files.length; i++) {
+      f = files[i];
+      if (f.kind === 'pdf') {
+        data = await toBase64(f.file); mime = 'application/pdf';
+      } else if (f.kind === 'img') {
+        try { data = await shrinkImage(f.file); mime = 'image/jpeg'; }
+        catch (e) { data = await toBase64(f.file); mime = mimeOf(f.file); }
+      } else { continue; }
+      total += data.length;
+      atts.push({ name: f.name, mimeType: mime, data: data });
+    }
+    if (total > 4400000) throw new Error('your files are too big together (the limit is about 4 MB). send fewer pages or smaller photos.');
+    return { text: text, atts: atts };
+  }
+
+  /* ---------- options ---------- */
+  var TAGS = { roast: 'roast mode: on', chaos: 'chaos mode: on', alpha: 'alpha mode: on', calm: 'calm mode: on' };
+  function tone() { return document.querySelector('input[name="tone"]:checked').value; }
+  function minutes() { return document.querySelector('input[name="mins"]:checked').value; }
+  function lang() { return document.querySelector('input[name="lang"]:checked').value; }
+  function syncOpts() {
+    var isRoast = tone() === 'roast';
+    $('#levelBox').dataset.off = String(!isRoast);
+    $('#level').disabled = !isRoast;
+    $('#levelNote').textContent = isRoast ? LEVEL_NOTES[+$('#level').value] : 'roast level only applies in roast voice';
+    $('#modeText').textContent = TAGS[tone()];
+  }
+  document.querySelectorAll('input[name="tone"]').forEach(function (r) { r.addEventListener('change', syncOpts); });
+  $('#level').addEventListener('input', syncOpts);
+
+  /* ---------- demo script (used when the ai writer is not connected) ---------- */
+  function splitFacts(text) {
+    var out = [];
+    text.split(/\n+/).forEach(function (line) {
+      line.trim().split(/(?<=[.!?])\s+(?=[A-Z0-9"'(])/).forEach(function (s) {
+        s = s.trim();
+        if (s.length >= 28) out.push(s);
+      });
+    });
+    return out;
+  }
+  function pick(arr, i) { return arr[i % arr.length]; }
+  function demoBuild(text) {
+    var t = tone(), level = +$('#level').value, V = VOICE[t];
+    var subject = $('#subject').value.trim() || 'your notes';
+    var all = splitFacts(text);
+    if (!all.length) return null;
+    var facts = all.slice(0, 6);
+    var open = t === 'roast' ? V.open[level] : V.open;
+    var close = V.close;
+    var out = [{ heading: V.introHook(subject), emoji: '\u{1F3AC}', points: [], narration: V.introHook(subject) + ' ' + V.introBody(facts.length), closer: pick(close, 0) }];
+    facts.forEach(function (f, i) {
+      out.push({ heading: pick(open, i), emoji: '\u{1F4CC}', points: [f], narration: pick(open, i) + ' ' + f + ' ' + pick(close, i + 1), closer: pick(close, i + 1) });
+    });
+    out.push({ heading: V.outroHook, emoji: '\u{1F3C1}', points: [], narration: V.outroHook + ' ' + V.outroBody(facts.length), closer: V.outroClose });
+    return out;
+  }
+
+  /* ---------- ai writer ---------- */
+  async function askAI(inputs) {
+    var body = {
+      notes: inputs.text, files: inputs.atts, subject: $('#subject').value.trim(),
+      tone: tone(), level: +$('#level').value, minutes: +minutes(), language: lang()
+    };
+    var res;
+    try {
+      res = await fetch('/.netlify/functions/lecture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch (e) { return { offline: true }; }
+    if (res.status === 404 || res.status === 405) return { offline: true };
+    var data;
+    try { data = await res.json(); } catch (e) { return { offline: true }; }
+    if (!res.ok) throw new Error((data && data.error) || ('the ai writer said error ' + res.status + '. try again in a minute.'));
+    if (!data || !Array.isArray(data.scenes) || !data.scenes.length) throw new Error('the ai writer sent back something empty. try again.');
+    return data;
+  }
+
+  /* ---------- player ---------- */
+  function sceneText(s) { return s.heading + '\n' + s.narration; }
+  function scriptText() { return scenes.map(function (s, i) { return (i + 1) + '. ' + sceneText(s); }).join('\n\n'); }
+  function clearVideos() { scenes.forEach(function (s) { if (s.video) URL.revokeObjectURL(s.video.url); }); }
+
+  function renderList() {
+    list.replaceChildren();
+    scenes.forEach(function (s, i) {
+      var li = h('li'), b = h('button');
+      b.type = 'button';
+      b.append(h('span', null, s.heading));
+      b.addEventListener('click', function () { go(i, true); });
+      li.append(b);
+      list.append(li);
+    });
+    $('#script').value = scriptText();
+    $('#srcNote').textContent = fromSample
+      ? 'this is a sample lecture from the sample notes. hit the big pink button to make yours.'
+      : (mode === 'ai' ? 'written by the ai writer from your notes.' : 'demo script made from templates, not ai.');
+  }
+  function render(animate, hide) {
+    var s = scenes[idx];
+    card.replaceChildren();
+    card.append(h('span', 'tag', 'scene ' + (idx + 1) + ' of ' + scenes.length));
+    if (s.emoji) { var em = h('div', 'emoji', s.emoji); em.setAttribute('aria-hidden', 'true'); card.append(em); }
+    card.append(h('p', 'hook', s.heading));
+    if (s.points && s.points.length) {
+      var ul = h('ul', 'points');
+      s.points.forEach(function (p) { ul.append(h('li', hide ? 'wait' : '', p)); });
+      card.append(ul);
+    }
+    if (s.video) {
+      var v = document.createElement('video');
+      v.className = 'clip'; v.src = s.video.url; v.controls = true; v.playsInline = true; v.preload = 'metadata';
+      v.setAttribute('aria-label', 'video: ' + s.video.name);
+      v.addEventListener('play', function () { stopPlay(false); });
+      card.append(v);
+    }
+    $('#rmVid').hidden = !s.video;
+    card.append(h('p', hide ? 'closer wait' : 'closer', s.closer || ''));
+    card.style.setProperty('--tilt', (idx % 2 ? 0.9 : -0.9) + 'deg');
+    card.scrollTop = 0;
+    if (animate && !reduce) { card.classList.remove('pop'); void card.offsetWidth; card.classList.add('pop'); }
+    segs.replaceChildren();
+    scenes.forEach(function (_, i) { segs.append(h('span', i < idx ? 'done' : i === idx ? 'now' : '')); });
+    Array.prototype.forEach.call(list.querySelectorAll('button'), function (b, i) {
+      if (i === idx) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    });
+    $('#prev').disabled = idx === 0;
+    $('#next').disabled = idx === scenes.length - 1;
+    $('#prev').style.opacity = idx === 0 ? .5 : 1;
+    $('#next').style.opacity = idx === scenes.length - 1 ? .5 : 1;
+  }
+
+  function stopPlay(done) {
+    token++;
+    playing = false;
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    var b = $('#play');
+    b.setAttribute('aria-pressed', 'false');
+    b.textContent = 'play lecture';
+    Array.prototype.forEach.call(card.querySelectorAll('.wait'), function (n) { n.classList.remove('wait'); });
+    if (done) { finished = true; cap.textContent = 'that is the lecture. now go test yourself.'; }
+    else { cap.textContent = ''; }
+  }
+  function speak(text, my, next) {
+    var over = false, tm = null;
+    function end() { if (over) return; over = true; clearTimeout(tm); if (my === token) next(); }
+    var words = text.split(/\s+/).length;
+    var canTalk = $('#voiceOn').checked && window.speechSynthesis && window.SpeechSynthesisUtterance;
+    if (canTalk) {
+      try {
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = 'en-IN'; u.rate = 1.05; u.pitch = 1.1;
+        if (voice) u.voice = voice;
+        u.onend = end; u.onerror = end;
+        tm = setTimeout(end, (words * 0.7 + 4) * 1000);
+        speechSynthesis.speak(u);
+        return;
+      } catch (e) { /* fall through to the timer */ }
+    }
+    tm = setTimeout(end, Math.max(1.4, words * 0.4) * 1000);
+  }
+  function playScene(n, my) {
+    if (my !== token) return;
+    idx = n;
+    render(true, true);
+    var s = scenes[n];
+    var sents = String(s.narration || s.heading).split(/(?<=[.!?])\s+/).filter(Boolean);
+    var pts = card.querySelectorAll('.points li');
+    var closer = card.querySelector('.closer');
+    var j = 0, shown = 0;
+    function reveal(k) {
+      while (shown < k && shown < pts.length) { pts[shown].classList.remove('wait'); shown++; }
+    }
+    function nextSentence() {
+      if (my !== token) return;
+      if (j >= sents.length) {
+        reveal(pts.length);
+        if (closer) closer.classList.remove('wait');
+        setTimeout(function () {
+          if (my !== token) return;
+          if (n < scenes.length - 1) playScene(n + 1, my); else stopPlay(true);
+        }, 900);
+        return;
+      }
+      cap.textContent = sents[j];
+      reveal(Math.ceil((j + 1) * pts.length / sents.length));
+      var cur = sents[j];
+      j++;
+      speak(cur, my, nextSentence);
+    }
+    nextSentence();
+  }
+  function startPlay() {
+    if (!scenes.length) return;
+    if (finished) { idx = 0; finished = false; }
+    playing = true;
+    var my = ++token;
+    var b = $('#play');
+    b.setAttribute('aria-pressed', 'true');
+    b.textContent = 'stop';
+    playScene(idx, my);
+  }
+  function go(n, user) {
+    if (n < 0 || n >= scenes.length) return;
+    if (user) { stopPlay(false); finished = false; }
+    idx = n;
+    render(true, false);
+  }
+  function copyScript() {
+    var done = function () { say('script copied.'); };
+    var fail = function () {
+      $('#scriptBox').open = true;
+      var ta = $('#script'); ta.focus(); ta.select();
+      say('your browser blocked the copy button. the script is selected, copy it yourself.');
+    };
+    try { navigator.clipboard.writeText(scriptText()).then(done, fail); } catch (e) { fail(); }
+  }
+
+  $('#prev').addEventListener('click', function () { go(idx - 1, true); });
+  $('#next').addEventListener('click', function () { go(idx + 1, true); });
+  $('#play').addEventListener('click', function () { if (playing) stopPlay(false); else startPlay(); });
+  $('#copy').addEventListener('click', copyScript);
+  $('#stage').addEventListener('keydown', function (e) {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (e.key === 'ArrowRight') { go(idx + 1, true); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { go(idx - 1, true); e.preventDefault(); }
+  });
+
+  var vidIn = $('#vidIn');
+  $('#addVid').addEventListener('click', function () { vidIn.click(); });
+  vidIn.addEventListener('change', function (e) {
+    var f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (!/^video\//.test(f.type) && !/\.(mp4|webm|mov|m4v)$/i.test(f.name)) { say('that is not a video file. try mp4 or webm.'); return; }
+    var s = scenes[idx];
+    if (s.video) URL.revokeObjectURL(s.video.url);
+    s.video = { url: URL.createObjectURL(f), name: f.name };
+    stopPlay(false);
+    render(true, false);
+    say('video added to scene ' + (idx + 1) + '. it stays until you refresh or make a new lecture.');
+  });
+  $('#rmVid').addEventListener('click', function () {
+    var s = scenes[idx];
+    if (s.video) { URL.revokeObjectURL(s.video.url); s.video = null; }
+    render(false, false);
+    say('video removed from scene ' + (idx + 1) + '.');
+  });
+
+  async function makeLecture() {
+    if (busy) return;
+    stopPlay(false);
+    busy = true;
+    var go_ = $('#go');
+    go_.disabled = true;
+    go_.textContent = 'writing your lecture...';
+    say('reading your notes. this can take up to 30 seconds.');
+    try {
+      var inputs = await collect();
+      if (!inputs.text && !inputs.atts.length) { say('add some notes first: paste text or pick a file.'); return; }
+      var r = await askAI(inputs);
+      var next;
+      if (r.offline) {
+        next = demoBuild(inputs.text);
+        if (!next) { say('demo mode only reads pasted text and .txt files. the real ai writer, on your netlify site, reads pdfs and photos too.'); return; }
+        mode = 'demo';
+        say('demo mode: the ai writer is not connected here, so these jokes are templates. on your netlify site this becomes a real ai lecture.');
+      } else {
+        next = r.scenes;
+        mode = 'ai';
+        say('done. ' + next.length + ' scenes. press play lecture.');
+      }
+      clearVideos();
+      scenes = next;
+      idx = 0; fromSample = false; finished = false;
+      renderList();
+      render(true, false);
+      $('#results').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    } catch (e) {
+      say(e && e.message ? e.message : 'something broke. try again.');
+    } finally {
+      busy = false;
+      go_.disabled = false;
+      go_.textContent = 'make my lecture';
+    }
+  }
+  $('#go').addEventListener('click', makeLecture);
+
+  syncOpts();
+  scenes = demoBuild($('#paste').value) || [];
+  fromSample = true;
+  say('');
+  renderList();
+  render(false, false);
+})();
+</script>
+
+</body>
+</html>
